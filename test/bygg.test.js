@@ -589,7 +589,7 @@ test('om-oss/: «Om oss», flåten og «Jobb hos oss» (åpen søknad, ansattsit
     assert.ok(h.indexOf('id="om-oss"') < h.indexOf('id="jobb-hos-oss"'), `${by}: rekkefølgen`);
     const jobb = h.slice(h.indexOf('id="jobb-hos-oss"'));
     assert.equal((jobb.match(/class="sitat-kort"/g) || []).length, sitater, `${by}: ansattsitater`);
-    assert.match(jobb, /<p class="jobb-soknad"><a class="knapp knapp--omriss" href="mailto:jobb@cleanunit\.no">Send søknad – jobb@cleanunit\.no<\/a><\/p>/, `${by}: jobbsøkere får en knapp (Ricky/Christopher 2026-11-13)`);
+    assert.ok(jobb.includes(`<p class="jobb-soknad"><a class="knapp knapp--omriss" href="mailto:${JOBB_FOR[by]}">Send søknad – ${JOBB_FOR[by]}</a></p>`), `${by}: jobbsøkere får en knapp (Ricky/Christopher 2026-11-13)`);
     assert.ok(!jobb.replace(/<!--[\s\S]*?-->/g, '').includes('For å søke jobb:'), `${by}: tekstlenka er borte`);   // kommentaren nevner den gamle teksten
     assert.match(h, /<div class="flaate" aria-hidden="true">/, `${by}: flåten`);
     assert.match(h, /<p class="eyebrow">Jobb hos oss<\/p>/, `${by}: «Jobb hos oss» beholder eyebrow`);
@@ -900,11 +900,11 @@ test('Kontakt: Kontakt er menyvalg i headeren; hero har to knapper (telefon og e
     assert.equal((knapper.match(/class="knapp/g) || []).length, 2, `${s.fil}: to knapper`);
     assert.match(lenker[0], /class="knapp knapp--omriss" href="tel:\+47\d+"/, `${s.fil}: telefonknappen først`);
     assert.match(knapper, new RegExp(`href="tel:\\+47\\d+">Ring oss – ${s.by === 'Oslo' ? '21 55 56 80' : '900 65 009'}`), `${s.fil}: «Ring oss» med byens telefon`);
-    assert.equal(lenker[1], `<a class="knapp knapp--omriss" href="mailto:${KONTAKT_EPOST}">`, `${s.fil}: e-postknappen er omriss-knapp`);
+    assert.equal(lenker[1], `<a class="knapp knapp--omriss" href="mailto:${s.by === 'Oslo' ? KONTAKT_EPOST : 'thord@cleanunit.no'}">`, `${s.fil}: e-postknappen er omriss-knapp`);
     assert.match(knapper, />Send e-post<\/a>/, `${s.fil}: e-postknappen heter bare «Send e-post» (Ricky 2026-10-07), uten adressen`);
     assert.equal(KONTAKT_EPOST, 'post@cleanunit.no');
     const kontakt = h.slice(h.indexOf('id="kontakt"'));
-    assert.ok(kontakt.includes(`mailto:${KONTAKT_EPOST}`), `${s.fil}: e-posten står også i Kontakt-seksjonen`);
+    assert.ok(kontakt.includes(`mailto:${s.by === 'Oslo' ? KONTAKT_EPOST : 'thord@cleanunit.no'}`), `${s.fil}: e-posten står også i Kontakt-seksjonen`);
   }
 });
 
@@ -1041,16 +1041,19 @@ test('Stavanger: ingen Oslo-tekster på noen av de fem sidene, men egne tekster 
 
 // Kunden vil ha én kontaktadresse: kortet har post@ og telefonen som to knapper øverst og telefonen kun der, ingen egen
 // kanal-linje (telefon · e-post) under adressen. Mobilnumrene i personradene er greit.
+// Stavanger: all kontakt går til Thord (Marit 2026-11-25); Oslo bruker felles post@/jobb@.
+const KONTAKT_FOR = { Oslo: 'post@cleanunit.no', Stavanger: 'thord@cleanunit.no' };
+const JOBB_FOR = { Oslo: 'jobb@cleanunit.no', Stavanger: 'thord@cleanunit.no' };
 const PERSON_EPOST = { Oslo: ['renhold@cleanunit.no', 'post@cleanunit.no'], Stavanger: ['thord@cleanunit.no'] };
 const kontaktKort = (f) => les(f).match(/<section class="stopp--kontakt"[\s\S]*?<\/section>/)[0];
 test('Kontakt-kortet: e-post kun post@ i knappen og personenes egne adresser under telefonen, ingen andre', () => {
   for (const s of alleSider()) {
     const k = kontaktKort(s.fil);
     assert.doesNotMatch(k, /kontakt__kanal/, `${s.fil}: egen telefon · e-post-linje`);
-    const forventet = [...PERSON_EPOST[s.by].map((e) => `mailto:${e}`), 'mailto:post@cleanunit.no'];
+    const forventet = [...PERSON_EPOST[s.by].map((e) => `mailto:${e}`), `mailto:${KONTAKT_FOR[s.by]}`];
     assert.deepEqual((k.match(/mailto:[^"]+/g) || []).sort(), forventet.sort(), `${s.fil}: mailto-lenkene i kortet`);
     assert.deepEqual((k.match(/[\w.-]+@[\w.-]+/g) || []).filter((a) => !a.startsWith('mailto')).sort(),
-      [...PERSON_EPOST[s.by].flatMap((e) => [e]), ...PERSON_EPOST[s.by], 'post@cleanunit.no'].sort(), `${s.fil}: alle adresser i kortet`);
+      [...PERSON_EPOST[s.by].flatMap((e) => [e]), ...PERSON_EPOST[s.by], KONTAKT_FOR[s.by]].sort(), `${s.fil}: alle adresser i kortet`);
     const personer = [...k.match(/<ul class="kontakt__personer">[\s\S]*?<\/ul>/)[0].matchAll(/<div><strong>[^<]*<\/strong><span>[^<]*<\/span><a href="tel:[^"]+">[^<]+<\/a><a href="mailto:([^"]+)">([^<]+)<\/a><\/div>/g)];
     assert.deepEqual(personer.map((m) => [m[1], m[2]]), PERSON_EPOST[s.by].map((e) => [e, e]), `${s.fil}: e-posten står rett etter telefonen i hver personrad`);
     const tlf = s.by === 'Oslo' ? '21 55 56 80' : '900 65 009';
@@ -1095,7 +1098,7 @@ test('Kontakt: «Ta kontakt»-boksen har to like omrissknapper, «Ring oss – <
     const lenker = [...rad[1].matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map((m) => [m[1].trim(), m[2]]);
     assert.deepEqual(lenker, [
       [`class="knapp knapp--omriss" href="tel:${tlfHref}"`, `Ring oss – ${tlf}`],
-      ['class="knapp knapp--omriss" href="mailto:post@cleanunit.no"', 'Send e-post'],
+      [`class="knapp knapp--omriss" href="mailto:${KONTAKT_FOR[s.by]}"`, 'Send e-post'],
     ], `${s.fil}: knappene i Kontakt-kortet`);
     assert.doesNotMatch(k, /Kontakt oss på/, `${s.fil}: den gamle tekstlinja`);
   }
