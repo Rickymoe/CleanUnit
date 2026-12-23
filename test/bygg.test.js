@@ -1494,3 +1494,15 @@ test('deploy.yml: byggeverktøyene er låst (npm ci, ingen npx --yes) og actions
   assert.doesNotMatch(y, /npx --yes/, 'ingen uversjonert npx --yes');
   for (const m of y.matchAll(/uses: (\S+)@(\S+)/g)) assert.match(m[2], /^[0-9a-f]{40}$/, `${m[1]} er pinnet til en 40-tegns commit-SHA`);
 });
+
+test('Søkemotorer: sitemap med alle ti sidene, robots.txt og bedriftsdata på begge forsidene', () => {
+  const urler = [...les('test/ut/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(urler.length, 10);
+  assert.ok(urler.includes('https://www.cleanunit.no/stavanger/tjenester/'));
+  assert.match(les('test/ut/robots.txt'), /Sitemap: https:\/\/www\.cleanunit\.no\/sitemap\.xml/);
+  for (const [fil, navn, postnr] of [['test/ut/index.html', 'Clean Unit Renhold AS', '0485'], ['test/ut/stavanger/index.html', 'Clean Unit Stavanger AS', '4006']]) {
+    const d = JSON.parse(les(fil).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(d.name, navn);
+    assert.equal(d.address.postalCode, postnr);
+  }
+});

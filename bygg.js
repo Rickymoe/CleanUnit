@@ -92,6 +92,24 @@ export function sideData(by, side, byer, felles = {}) {
   return data;
 }
 
+// Bedriftsdata (schema.org) til forsiden i hver by, så søkemotorer leser navn, adresse og telefon.
+const FIRMA = { Oslo: 'Clean Unit Renhold AS', Stavanger: 'Clean Unit Stavanger AS' };
+export function bedriftsdata(data) {
+  const [, gate, postnr, sted] = data.adresse.match(/^(.*), (\d{4}) (.*)$/);
+  return `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    '@id': `${data.og_url}#bedrift`,
+    name: FIRMA[data.by],
+    url: data.og_url,
+    telephone: data.telefon,
+    email: data.kontakt_epost,
+    image: 'https://www.cleanunit.no/bilder/og-cleanunit.png',
+    address: { '@type': 'PostalAddress', streetAddress: gate, postalCode: postnr, addressLocality: sted, addressCountry: 'NO' },
+    areaServed: data.omegn,
+  }).replace(/</g, '\\u003c')}</script>\n`;
+}
+
 export function byggAlle({ kilde = '.', ut = 'dist' } = {}) {
   const les = (f) => readFileSync(join(kilde, f), 'utf8');
   const layout = les('deler/layout.html');
@@ -104,9 +122,13 @@ export function byggAlle({ kilde = '.', ut = 'dist' } = {}) {
     });
   }
   const skrevet = [];
+  const urler = [];
   for (const by of byer) {
     for (const side of SIDER) {
-      const html = fyllMal(settInnDeler(layout, les, side), sideData(by, side, byer, felles));
+      const data = sideData(by, side, byer, felles);
+      let html = fyllMal(settInnDeler(layout, les, side), data);
+      if (side.id === 'forside') html = html.replace('</head>', () => `${bedriftsdata(data)}</head>`);
+      urler.push(data.side_url);
       const mappe = join(ut, by.mappe, side.sti);
       mkdirSync(mappe, { recursive: true });
       const sti = join(mappe, 'index.html');
@@ -114,6 +136,14 @@ export function byggAlle({ kilde = '.', ut = 'dist' } = {}) {
       skrevet.push(sti);
     }
   }
+  // Sitemap og robots.txt ligger i roten av nettstedet (Oslos og_url).
+  const nettsted = byer[0].data.og_url;
+  writeFileSync(join(ut, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urler.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
+</urlset>
+`);
+  writeFileSync(join(ut, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${nettsted}sitemap.xml\n`);
   return skrevet;
 }
 
