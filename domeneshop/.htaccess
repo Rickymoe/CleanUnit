@@ -1,0 +1,14 @@
+# Videresendinger fra adressene på den gamle Squarespace-siden.
+# /miljo, /tjenester og /referanser finnes med samme navn på den nye siden.
+RedirectMatch 301 ^/omoss/?$ /om-oss/
+RedirectMatch 301 ^/forside/?$ /
+RedirectMatch 301 ^/kontakt/?$ /#kontakt
+RedirectMatch 301 ^/kontakt-stavanger/?$ /stavanger/#kontakt
+RedirectMatch 301 ^/aktuelt(/.*)?$ /om-oss/
+
+# Send http til https. /.well-known/ holdes utenfor, så sertifikatet kan
+# utstedes og fornyes over http.
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://www.cleanunit.no%{REQUEST_URI} [R=301,L]

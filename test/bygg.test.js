@@ -305,7 +305,7 @@ test('Oslo: egen tittel, eget telefonnummer, lenke til Stavanger i footeren', ()
   assert.match(h, /class="kontakt__bylenke" href="stavanger\/">Gå til Clean Unit Stavanger →/);
   assert.match(h, /<h1 class="visually-hidden">Renhold i Oslo, Asker og Bærum<\/h1>/);
   assert.doesNotMatch(h, /hero__tittel/);
-  assert.match(h, /og:url" content="https:\/\/rickymoe\.github\.io\/CleanUnit\/"/);
+  assert.match(h, /og:url" content="https:\/\/www\.cleanunit\.no\/"/);
   assert.doesNotMatch(h, /anmeldelser på Google/);
 });
 
@@ -317,7 +317,7 @@ test('Stavanger: egen tittel, eget telefonnummer, lenke til Oslo i footeren', ()
   assert.match(h, /class="kontakt__bylenke" href="\.\.\/">Gå til Clean Unit Oslo →/);
   assert.match(h, /<h1 class="visually-hidden">Renhold i Stavanger<\/h1>/);
   assert.doesNotMatch(h, /hero__tittel/);
-  assert.match(h, /og:url" content="https:\/\/rickymoe\.github\.io\/CleanUnit\/stavanger\/"/);
+  assert.match(h, /og:url" content="https:\/\/www\.cleanunit\.no\/stavanger\/"/);
   assert.doesNotMatch(h, /anmeldelser på Google/);
   assert.doesNotMatch(h, /Clean Unit har i dag over 100 ansatte, fordelt på kontoret i Nydalen/);
 });
