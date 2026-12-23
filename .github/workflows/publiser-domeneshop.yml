@@ -1,0 +1,54 @@
+name: Publiser til Domeneshop (www.cleanunit.no)
+
+# Startes bare manuelt (gh workflow run publiser-domeneshop.yml), aldri av push.
+# Passordet ligger i repo-hemmeligheten DOMENESHOP_PASSORD.
+# Laster opp og overskriver filer i www/. Filer som er fjernet lokalt, blir liggende på serveren.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: domeneshop
+  cancel-in-progress: false
+
+jobs:
+  publiser:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+
+      - name: Installer byggeverktøy (låst i package-lock.json)
+        run: npm ci
+
+      - name: Test, bygg og fjern kommentarer
+        run: npm run lansering
+
+      - name: Last opp til www/
+        env:
+          SSHPASS: ${{ secrets.DOMENESHOP_PASSORD }}
+        run: |
+          test -n "$SSHPASS" || { echo "Hemmeligheten DOMENESHOP_PASSORD mangler" >&2; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -yqq sshpass
+          echo 'sftp.domeneshop.no ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKMi4+UHxAA8poPV1eiusD2Yq3CJFxq/zZxIvaDM9OVM3fACBZ+1isJ6cBzd32szU2zdEeyJk3F/C6zR15rYuxA=' > "$RUNNER_TEMP/known_hosts"
+          cd dist
+          {
+            find . -mindepth 1 -type d | sort | sed 's#^\./##; s#.*#-mkdir "www/&"#'
+            find . -type f ! -name '*.html' ! -name .htaccess | sed 's#^\./##' | sort | sed 's#.*#put "&" "www/&"#'
+            find . -type f -name '*.html' | sed 's#^\./##' | sort | sed 's#.*#put "&" "www/&"#'
+            echo 'put .htaccess www/.htaccess'
+          } > "$RUNNER_TEMP/batch"
+          # -oBatchMode=no må stå før -b, ellers slår sftp av passordinnlogging
+          sshpass -e sftp -oBatchMode=no -oNumberOfPasswordPrompts=1 \
+            -oStrictHostKeyChecking=yes -oUserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -b "$RUNNER_TEMP/batch" cleanunit@sftp.domeneshop.no > /dev/null
+
+      - name: Sjekk at siden svarer
+        run: |
+          for p in "" stavanger/; do curl -fsS -o /dev/null --retry 3 "https://www.cleanunit.no/$p"; done
